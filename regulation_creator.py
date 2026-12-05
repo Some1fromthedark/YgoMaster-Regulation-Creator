@@ -57,7 +57,7 @@ def main():
     status_map = {int(card_pwd): int(card_status) for card_pwd, card_status in valid_lines}
     current_status_pwds = list(status_map.keys())
     for pwd in current_status_pwds:
-        cards = [card for card in card_info_data if card["id"] == pwd]
+        cards = [card for card in card_info_data if card["id"] == pwd or any(card_image["id"] == pwd for card_image in card["card_images"])]
         if len(cards) > 0:
             card = cards[0]
             card_images = card["card_images"]
@@ -65,6 +65,9 @@ def main():
                 if card_image["id"] == pwd:
                     continue
                 status_map[card_image["id"]] = status_map[pwd]
+        elif pwd in ids_map:
+            print("WARNING: Card with password {} & card_id {} not found in data.\r\n         Adding anyways, please verify correctness".format(pwd, ids_map[pwd]))
+    
     # Construct the Regulation
     regulation = {
         "regulation_id": regulation_id,
@@ -85,17 +88,21 @@ def main():
         }
     }
     status_labels = ["a0", "a1", "a2", "a3"]
-    for card_id in pwd_map:
-        card_pwd = pwd_map[card_id]
+    for card_pwd in status_map:
+        if not card_pwd in ids_map:
+            print("WARNING: Card with password {} is not in Master Duel. Skipping!".format(card_pwd))
+            continue
+        card_id = ids_map[card_pwd]
         cached_cards = [card for card in card_info_data if card['id'] == card_pwd or any(card_image["id"] == card_pwd for card_image in card["card_images"])]
         card_status = -1
-        if len(cached_cards) > 0:
+        if len(cached_cards) > 0 or pwd in ids_map:
             if card_pwd in status_map:
                 card_status = status_map[card_pwd]
             else:
-                print("WARNING: Card status not found for", card_pwd, ". Assuming unlimited status!")
+                print("WARNING: Card status not found for card with password {}. Assuming unlimited status!".format(card_pwd))
                 card_status = 3
         if card_status > 3:
+            print("WARNING: Card with password {} has invalid status. Assuming unlimited status!".format(card_pwd))
             card_status = 3
         if card_status >= 0:
             regulation["banlist"][status_labels[card_status]].append(card_id)
